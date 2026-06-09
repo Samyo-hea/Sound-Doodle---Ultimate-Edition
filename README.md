@@ -109,7 +109,7 @@
 ## 启动步骤
 
 ```bash
-git clone https://github.com/Samyo-hea/sound-doodle---Ultimate-Edition.git
+git clone https://github.com/Samyo-hea/Sound-Doodle---Ultimate-Edition.git
 cd sound-doodle
 npx http-server -p 8080
 ```
