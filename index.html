@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="声音涂鸦 - 声波可视化画板，将声音转化为可交互的视觉涂鸦作品">
+  <title>声音涂鸦 | 声波可视化画板</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__brand">
+      <h1 class="site-header__title">声音涂鸦</h1>
+      <p class="site-header__tagline">声波可视化画板</p>
+    </div>
+    <p class="site-header__compat" id="browserCompat" role="alert">
+      本应用仅支持 <strong>Chrome</strong> 与 <strong>Edge</strong> 最新版本浏览器
+    </p>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="canvas-shell" id="canvasShell" aria-label="涂鸦画布区域">
+      <canvas id="mainCanvas" class="canvas-shell__canvas" aria-label="声音涂鸦画布"></canvas>
+
+      <div class="canvas-shell__loader" id="pageLoader" aria-live="polite" aria-busy="true">
+        <p class="canvas-shell__loader-title">正在加载画板…</p>
+        <p class="canvas-shell__loader-desc">请稍候，即将准备就绪</p>
+      </div>
+
+      <p class="canvas-shell__guide" id="canvasGuide">
+        点击底部「开始涂鸦」授权麦克风；发声可见波形、频谱、光晕与涟漪，拖动留下随声音变化的持久轨迹
+      </p>
+
+      <div class="canvas-badge" id="statusBadge" aria-live="polite"></div>
+
+      <div class="sample-pad-bar" id="samplePadBar" aria-label="样本虚拟打击垫"></div>
+    </div>
+
+    <aside class="fx-panel sample-panel" id="samplePanel" aria-label="样本库">
+      <button type="button" class="fx-panel__toggle" id="sampleToggle" aria-expanded="true" aria-controls="sampleBody">
+        <span class="fx-panel__title">🥁 样本库</span>
+        <span class="fx-panel__chevron" aria-hidden="true"></span>
+      </button>
+
+      <div class="fx-panel__body" id="sampleBody">
+        <p class="sample-panel__hint">上传 WAV/MP3（最多 6 个），绑定按键 A–H，涂鸦时按键或点击打击垫触发</p>
+        <div class="fx-field">
+          <label class="fx-field__label" for="sampleVizDrive">
+            样本驱动强度<span class="fx-field__value" id="sampleVizDriveValue">1.35</span>
+          </label>
+          <input class="fx-range" type="range" id="sampleVizDrive" min="0.5" max="3" step="0.05" value="1.35"
+            title="调节样本送入波形/频谱分析器的增益，越大可视化越明显">
+        </div>
+        <input type="file" id="sampleFileInput" accept="audio/*,.wav,.mp3" hidden>
+        <div class="sample-slots" id="sampleSlots"></div>
+      </div>
+    </aside>
+
+    <div class="side-panels">
+      <aside class="fx-panel" id="soundPanel" aria-label="声音涂鸦设置">
+        <button type="button" class="fx-panel__toggle" id="soundToggle" aria-expanded="true" aria-controls="soundBody">
+          <span class="fx-panel__title">🎵 声音涂鸦设置</span>
+          <span class="fx-panel__chevron" aria-hidden="true"></span>
+        </button>
+
+        <div class="fx-panel__body" id="soundBody">
+          <div class="fx-field">
+            <label class="fx-field__label" for="historyIntensity">
+              声纹历史层强度<span class="fx-field__value" id="historyIntensityValue">0.07</span>
+            </label>
+            <input class="fx-range" type="range" id="historyIntensity" min="0" max="0.5" step="0.01" value="0.07"
+              title="调节波形/频谱叠印透明度，推荐 0.2～0.35">
+          </div>
+
+          <div class="fx-field fx-field--checkbox">
+            <label class="fx-checkbox" for="imprintEnabled">
+              <input type="checkbox" id="imprintEnabled" title="开启后，音量超过阈值时自动在画布上留下永久印记">
+              <span>声音印记模式</span>
+            </label>
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="imprintThreshold">
+              印记触发阈值<span class="fx-field__value" id="imprintThresholdValue">0.12</span>
+            </label>
+            <input class="fx-range" type="range" id="imprintThreshold" min="0.02" max="0.5" step="0.01" value="0.12"
+              title="数值越低，越小的声音也能生成印记">
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="imprintShape">印记形状</label>
+            <select class="theme-select fx-select" id="imprintShape" title="选择声音印记的形状">
+              <option value="circle">圆形</option>
+              <option value="star">星形</option>
+              <option value="square">方形</option>
+            </select>
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="trailWidthCoeff">
+              音量→线宽系数<span class="fx-field__value" id="trailWidthCoeffValue">1.0</span>
+            </label>
+            <input class="fx-range" type="range" id="trailWidthCoeff" min="0.2" max="2.5" step="0.1" value="1"
+              title="声音越大，画笔线条变粗的幅度">
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="trailHueRange">
+              频率→色相范围<span class="fx-field__value" id="trailHueRangeValue">280°</span>
+            </label>
+            <input class="fx-range" type="range" id="trailHueRange" min="60" max="360" step="5" value="280"
+              title="频率高低对笔迹颜色变化的影响范围">
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="freqSensitivity">
+              频率灵敏度<span class="fx-field__value" id="freqSensitivityValue">1.0</span>
+            </label>
+            <input class="fx-range" type="range" id="freqSensitivity" min="0.5" max="3" step="0.1" value="1"
+              title="大于 1 时增强低频对颜色/印记的影响；小于 1 时更偏向高频">
+          </div>
+
+          <div class="fx-field fx-field--checkbox">
+            <label class="fx-checkbox" for="rippleEnabled">
+              <input type="checkbox" id="rippleEnabled" checked title="音量超阈值或爆发性上升时在画布上生成扩散涟漪">
+              <span>音量涟漪</span>
+            </label>
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="rippleThreshold">
+              涟漪音量阈值<span class="fx-field__value" id="rippleThresholdValue">0.14</span>
+            </label>
+            <input class="fx-range" type="range" id="rippleThreshold" min="0.05" max="0.5" step="0.01" value="0.14"
+              title="音量超过此值时触发圆形涟漪">
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="rippleBurst">
+              爆发灵敏度<span class="fx-field__value" id="rippleBurstValue">0.07</span>
+            </label>
+            <input class="fx-range" type="range" id="rippleBurst" min="0.03" max="0.2" step="0.01" value="0.07"
+              title="单帧音量上升超过此值时也触发涟漪（适合突发声响）">
+          </div>
+
+          <div class="fx-field">
+            <label class="fx-field__label" for="spectrumMode">频谱显示</label>
+            <select class="theme-select fx-select" id="spectrumMode" title="选择柱状频谱或粒子频谱">
+              <option value="particles" selected>粒子</option>
+              <option value="bars">柱状</option>
+              <option value="both">两者</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="control-bar">
+    <nav class="control-bar__actions" aria-label="画板控制">
+      <button type="button" class="btn btn--primary" id="btnStart" title="授权麦克风并开始涂鸦">开始涂鸦</button>
+      <button type="button" class="btn" id="btnStop" title="关闭麦克风并停止涂鸦" disabled>停止涂鸦</button>
+      <button type="button" class="btn" id="btnClear" title="清除轨迹、声音印记与声纹历史">清空画布</button>
+      <button type="button" class="btn" id="btnSave" title="将当前作品保存为 PNG 图片">保存作品</button>
+    </nav>
+
+    <nav class="control-bar__rec" aria-label="录制与回放">
+      <button type="button" class="btn" id="btnRecord" title="开始 / 停止录制涂鸦过程">开始录制</button>
+      <button type="button" class="btn" id="btnPlay" title="回放已录制的涂鸦过程" disabled>回放</button>
+      <button type="button" class="btn" id="btnSaveRec" title="将录制导出为 JSON 文件" disabled>保存录制</button>
+      <button type="button" class="btn" id="btnLoadRec" title="从本地 JSON 文件加载录制">加载录制</button>
+      <input type="file" id="recFileInput" accept="application/json,.json" hidden>
+    </nav>
+
+    <div class="control-bar__theme">
+      <label class="control-bar__theme-label" for="themeSelect">配色主题</label>
+      <select class="theme-select" id="themeSelect" title="切换画板配色主题">
+        <option value="neonGreen">霓虹绿</option>
+        <option value="oceanBlue">海洋蓝</option>
+        <option value="sunsetOrange">日落橙</option>
+      </select>
+    </div>
+  </footer>
+
+  <div class="status-bar" id="statusBar" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
